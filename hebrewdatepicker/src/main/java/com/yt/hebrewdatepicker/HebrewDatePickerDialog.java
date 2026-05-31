@@ -44,6 +44,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
 
     private static ArrayList<String> sAllSuggestions;
     private static Map<String, JewishCalendar> sMonthMap;
+    private static Map<String, String> sNormalizedMonthMap;
 
     private int startDayOffset;
 
@@ -329,7 +330,8 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                 JewishCalendar jumpToDate = null;
 
                 for (String key : sMonthMap.keySet()) {
-                    if (normalizeHebrew(key).contains(normalizedInput)) {
+                    String normalizedKey = sNormalizedMonthMap.get(key);
+                    if (normalizedKey != null && normalizedKey.contains(normalizedInput)) {
                         jumpToDate = sMonthMap.get(key);
                         break;
                     }
@@ -462,9 +464,10 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
      * התהליך רץ רק פעם אחת כדי לשפר ביצועים.
      */
     private void ensureSuggestionsAreReady() {
-        if (sAllSuggestions != null && sMonthMap != null) return;
+        if (sAllSuggestions != null && sMonthMap != null && sNormalizedMonthMap != null) return;
         sAllSuggestions = new ArrayList<>();
         sMonthMap = new HashMap<>();
+        sNormalizedMonthMap = new HashMap<>();
         JewishCalendar cal = new JewishCalendar();
         cal.setJewishDayOfMonth(1);
         cal.setJewishYear(cal.getJewishYear() - 25);
@@ -475,6 +478,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
             if (!sMonthMap.containsKey(suggestionText)) {
                 sAllSuggestions.add(suggestionText);
                 sMonthMap.put(suggestionText, (JewishCalendar) cal.clone());
+                sNormalizedMonthMap.put(suggestionText, normalizeHebrew(suggestionText));
             }
             int currentYear = cal.getJewishYear();
             int currentMonth = cal.getJewishMonth();
@@ -512,7 +516,8 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                         } else {
                             String filterPattern = normalizeHebrew(constraint);
                             for (String item : allItems) {
-                                if (normalizeHebrew(item).contains(filterPattern)) {
+                                String normalizedItem = sNormalizedMonthMap.get(item);
+                                if (normalizedItem != null && normalizedItem.contains(filterPattern)) {
                                     filteredList.add(item);
                                 }
                             }
