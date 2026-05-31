@@ -222,6 +222,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         // --- שלב 1: הכנת רשימת החודשים לתצוגה ---
         List<Integer> allMonthsInYear = getMonthListForYear(currentYear);
         ArrayList<String> monthNamesToDisplay = new ArrayList<>();
+        ArrayList<Integer> displayedMonthConstants = new ArrayList<>();
 
         com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter hdf = new com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter();
         hdf.setHebrewFormat(true);
@@ -234,6 +235,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                 for (int i = currentMonthIndex; i < allMonthsInYear.size(); i++) {
                     int monthConst = allMonthsInYear.get(i);
                     monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                    displayedMonthConstants.add(monthConst);
                 }
             }
         } else {
@@ -241,6 +243,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
             // הצג את כל חודשי השנה ללא סינון.
             for (int monthConst : allMonthsInYear) {
                 monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                displayedMonthConstants.add(monthConst);
             }
         }
 
@@ -250,16 +253,9 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                 .setItems(monthNamesToDisplay.toArray(new String[0]), (d, which) -> {
                     // 'which' הוא המיקום ברשימה (המסוננת או המלאה) שהצגנו.
                     // אנחנו צריכים למצוא את מספר החודש האמיתי שתואם לבחירה הזו.
-                    String selectedMonthName = monthNamesToDisplay.get(which);
-
-                    for (int monthConst : allMonthsInYear) {
-                        String name = hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1));
-                        if (name.equals(selectedMonthName)) {
-                            displayedMonth.setJewishMonth(monthConst);
-                            updateCalendar();
-                            break; // מצאנו, אין צורך להמשיך
-                        }
-                    }
+                    int monthConst = displayedMonthConstants.get(which);
+                    displayedMonth.setJewishMonth(monthConst);
+                    updateCalendar();
                 })
                 .show();
     }
