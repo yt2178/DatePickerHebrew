@@ -226,6 +226,8 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter hdf = new com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter();
         hdf.setHebrewFormat(true);
 
+        JewishCalendar tempCal = new JewishCalendar(currentYear, JewishCalendar.TISHREI, 1);
+
         if (disablePastDates && currentYear == today.getJewishYear()) {
             // אם אסור להציג עבר ואנחנו בשנה הנוכחית:
             // התחל מהחודש הנוכחי ורוץ עד סוף השנה.
@@ -233,14 +235,16 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
             if (currentMonthIndex != -1) {
                 for (int i = currentMonthIndex; i < allMonthsInYear.size(); i++) {
                     int monthConst = allMonthsInYear.get(i);
-                    monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                    tempCal.setJewishMonth(monthConst);
+                    monthNamesToDisplay.add(hdf.formatMonth(tempCal));
                 }
             }
         } else {
             // אם מותר להציג עבר, או שאנחנו לא בשנה הנוכחית:
             // הצג את כל חודשי השנה ללא סינון.
             for (int monthConst : allMonthsInYear) {
-                monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                tempCal.setJewishMonth(monthConst);
+                monthNamesToDisplay.add(hdf.formatMonth(tempCal));
             }
         }
 
@@ -344,19 +348,20 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                         Map<String, JewishCalendar> tempMap = new HashMap<>();
                         List<Integer> allMonthConstantsInYear = getMonthListForYear(targetYear);
 
+                        JewishCalendar reusableTempCal = new JewishCalendar(targetYear, JewishCalendar.TISHREI, 1);
                         for (int monthConst : allMonthConstantsInYear) {
                             // Apply the same filter here!
                             if (disablePastDates && targetYear == today.getJewishYear() && monthConst < today.getJewishMonth()) {
                                 continue; // Skip past months
                             }
                             // Create the full month name string for this valid month
-                            JewishCalendar tempCal = new JewishCalendar(targetYear, monthConst, 1);
-                            String monthName = HebrewDateFormatter.formatMonth(tempCal);
+                            reusableTempCal.setJewishMonth(monthConst);
+                            String monthName = HebrewDateFormatter.formatMonth(reusableTempCal);
                             String yearText = HebrewDateFormatter.toGematria(targetYear % 1000);
                             String fullKey = monthName + " " + yearText;
 
                             monthsOfYear.add(fullKey);
-                            tempMap.put(fullKey, tempCal);
+                            tempMap.put(fullKey, (JewishCalendar) reusableTempCal.clone());
                         }
 
                         Map<String, Integer> monthOrderMap = new HashMap<>();
