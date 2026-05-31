@@ -10,14 +10,20 @@ public class JewishDateUtil {
     }
 
     public static String getHebrewDate() {
-        JewishCalendar jc = getJewishCalendar();
+        return getHebrewDate(getJewishCalendar());
+    }
+
+    static String getHebrewDate(JewishCalendar jc) {
         HebrewDateFormatter hdf = new HebrewDateFormatter();
         hdf.setHebrewFormat(true);
         return hdf.format(jc); // תאריך עברי
     }
 
     public static String getParsha() {
-        JewishCalendar jc = getJewishCalendar();
+        return getParsha(getJewishCalendar());
+    }
+
+    static String getParsha(JewishCalendar jc) {
         HebrewDateFormatter hdf = new HebrewDateFormatter();
         hdf.setHebrewFormat(true);
         return hdf.formatParsha(jc);
