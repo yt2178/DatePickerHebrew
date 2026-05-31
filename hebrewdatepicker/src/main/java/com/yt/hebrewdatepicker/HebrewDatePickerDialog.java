@@ -499,6 +499,15 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
     private ArrayAdapter<String> createSuggestionsAdapter(List<String> suggestions) {
         return new ArrayAdapter<String>(requireContext(), android.R.layout.simple_dropdown_item_1line, new ArrayList<>(suggestions)) {
             private final List<String> allItems = new ArrayList<>(suggestions);
+            private final Map<String, String> normalizedCache;
+
+            {
+                normalizedCache = new HashMap<>();
+                for (String item : allItems) {
+                    normalizedCache.put(item, normalizeHebrew(item));
+                }
+            }
+
             @NonNull
             @Override
             public Filter getFilter() {
@@ -512,7 +521,8 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                         } else {
                             String filterPattern = normalizeHebrew(constraint);
                             for (String item : allItems) {
-                                if (normalizeHebrew(item).contains(filterPattern)) {
+                                String normalizedItem = normalizedCache.get(item);
+                                if (normalizedItem != null && normalizedItem.contains(filterPattern)) {
                                     filteredList.add(item);
                                 }
                             }
