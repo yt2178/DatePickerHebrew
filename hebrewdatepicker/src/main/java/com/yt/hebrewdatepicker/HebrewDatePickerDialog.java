@@ -32,8 +32,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public class HebrewDatePickerDialog extends DialogFragment implements CalendarAdapter.OnItemListener {
+    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
     private boolean disablePastDates = false;
     private boolean disableHolidaysAndShabbat = false;
 
@@ -446,14 +448,14 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
      */
     private String normalizeHebrew(CharSequence cs) {
         if (cs == null) return "";
-        return cs.toString()
+        return WHITESPACE_PATTERN.matcher(cs.toString()
                 .replace("״", "")
                 .replace("׳", "")
                 .replace("\"", "")
                 .replace("'", "")
                 .replace("’", "")
-                .replace("`", "")
-                .replaceAll("\\s+", "")
+                .replace("`", ""))
+                .replaceAll("")
                 .toLowerCase(Locale.ROOT)
                 .trim();
     }
