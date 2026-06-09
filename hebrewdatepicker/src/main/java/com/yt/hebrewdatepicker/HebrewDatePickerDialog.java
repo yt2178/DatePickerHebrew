@@ -226,6 +226,8 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter hdf = new com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter();
         hdf.setHebrewFormat(true);
 
+        JewishCalendar tempCal = new JewishCalendar(currentYear, 1, 1);
+
         if (disablePastDates && currentYear == today.getJewishYear()) {
             // אם אסור להציג עבר ואנחנו בשנה הנוכחית:
             // התחל מהחודש הנוכחי ורוץ עד סוף השנה.
@@ -233,14 +235,16 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
             if (currentMonthIndex != -1) {
                 for (int i = currentMonthIndex; i < allMonthsInYear.size(); i++) {
                     int monthConst = allMonthsInYear.get(i);
-                    monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                    tempCal.setJewishMonth(monthConst);
+                    monthNamesToDisplay.add(hdf.formatMonth(tempCal));
                 }
             }
         } else {
             // אם מותר להציג עבר, או שאנחנו לא בשנה הנוכחית:
             // הצג את כל חודשי השנה ללא סינון.
             for (int monthConst : allMonthsInYear) {
-                monthNamesToDisplay.add(hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1)));
+                tempCal.setJewishMonth(monthConst);
+                monthNamesToDisplay.add(hdf.formatMonth(tempCal));
             }
         }
 
@@ -252,8 +256,10 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
                     // אנחנו צריכים למצוא את מספר החודש האמיתי שתואם לבחירה הזו.
                     String selectedMonthName = monthNamesToDisplay.get(which);
 
+                    JewishCalendar tempCal2 = new JewishCalendar(currentYear, 1, 1);
                     for (int monthConst : allMonthsInYear) {
-                        String name = hdf.formatMonth(new JewishCalendar(currentYear, monthConst, 1));
+                        tempCal2.setJewishMonth(monthConst);
+                        String name = hdf.formatMonth(tempCal2);
                         if (name.equals(selectedMonthName)) {
                             displayedMonth.setJewishMonth(monthConst);
                             updateCalendar();
