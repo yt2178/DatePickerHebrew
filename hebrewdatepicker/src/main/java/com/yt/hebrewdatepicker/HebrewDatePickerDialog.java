@@ -469,14 +469,19 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         cal.setJewishDayOfMonth(1);
         cal.setJewishYear(cal.getJewishYear() - 25);
         int monthsToShow = 51 * 13;
+        int lastYear = -1;
+        String yearText = "";
         for (int i = 0; i < monthsToShow; i++) {
-            String yearText = HebrewDateFormatter.toGematria(cal.getJewishYear() % 1000);
+            int currentYear = cal.getJewishYear();
+            if (currentYear != lastYear) {
+                yearText = HebrewDateFormatter.toGematria(currentYear % 1000);
+                lastYear = currentYear;
+            }
             String suggestionText = HebrewDateFormatter.formatMonth(cal) + " " + yearText;
             if (!sMonthMap.containsKey(suggestionText)) {
                 sAllSuggestions.add(suggestionText);
                 sMonthMap.put(suggestionText, (JewishCalendar) cal.clone());
             }
-            int currentYear = cal.getJewishYear();
             int currentMonth = cal.getJewishMonth();
             List<Integer> monthList = getMonthListForYear(currentYear);
             int currentIndex = monthList.indexOf(currentMonth);
@@ -587,21 +592,25 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         displayedMonth.setJewishDate(newYear, currentMonth, 1);
         updateCalendar();
     }
+    private static final List<Integer> LEAP_YEAR_MONTHS = Arrays.asList(
+            JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
+            JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
+            JewishCalendar.ADAR_II, JewishCalendar.NISSAN, JewishCalendar.IYAR,
+            JewishCalendar.SIVAN, JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
+    );
+
+    private static final List<Integer> NON_LEAP_YEAR_MONTHS = Arrays.asList(
+            JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
+            JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
+            JewishCalendar.NISSAN, JewishCalendar.IYAR, JewishCalendar.SIVAN,
+            JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
+    );
+
     private List<Integer> getMonthListForYear(int year) {
         if (new JewishCalendar(year, 1, 1).isJewishLeapYear()) {
-            return Arrays.asList(
-                    JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
-                    JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
-                    JewishCalendar.ADAR_II, JewishCalendar.NISSAN, JewishCalendar.IYAR,
-                    JewishCalendar.SIVAN, JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
-            );
+            return LEAP_YEAR_MONTHS;
         } else {
-            return Arrays.asList(
-                    JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
-                    JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
-                    JewishCalendar.NISSAN, JewishCalendar.IYAR, JewishCalendar.SIVAN,
-                    JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
-            );
+            return NON_LEAP_YEAR_MONTHS;
         }
     }
     @Override
