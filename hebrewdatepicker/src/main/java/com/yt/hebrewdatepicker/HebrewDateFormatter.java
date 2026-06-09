@@ -45,4 +45,13 @@ public class HebrewDateFormatter {
     public static String toGematria(int number) {
         return libraryFormatter.formatHebrewNumber(number);
     }
+
+    /**
+     * Formats the Parsha from a JewishCalendar instance.
+     * @param jc The JewishCalendar instance.
+     * @return The formatted parsha string.
+     */
+    public static String formatParsha(JewishCalendar jc) {
+        return libraryFormatter.formatParsha(jc);
+    }
 }
