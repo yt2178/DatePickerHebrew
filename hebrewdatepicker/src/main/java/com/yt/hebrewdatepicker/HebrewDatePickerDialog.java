@@ -42,9 +42,6 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
     private JewishCalendar displayedMonth;
     private JewishCalendar today;
 
-    private static ArrayList<String> sAllSuggestions;
-    private static Map<String, JewishCalendar> sMonthMap;
-
     private int startDayOffset;
 
     private ImageView prevYearButton, nextYearButton, prevMonthButton, nextMonthButton;
@@ -117,7 +114,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
 
         today = new JewishCalendar();
         selectedDate = new JewishCalendar();
-        if (disablePastDates && isBeforeToday(selectedDate)) {
+        if (disablePastDates && HebrewDateUtils.isBeforeToday(selectedDate, today)) {
             selectedDate = (JewishCalendar) today.clone();
         }
         displayedMonth = (JewishCalendar) selectedDate.clone();
@@ -133,7 +130,17 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         nextMonthButton.setOnClickListener(v -> changeMonth(1));
         yearText.setOnClickListener(v -> showYearSelectionDialog());
         monthText.setOnClickListener(v -> showMonthSelectionDialog());
-        jumpButton.setOnClickListener(v -> showJumpToDateDialog());
+        jumpButton.setOnClickListener(v -> JumpToDateDialogHelper.showJumpToDateDialog(
+                requireContext(),
+                requireActivity().getLayoutInflater(),
+                disablePastDates,
+                today,
+                jumpToDate -> {
+                    displayedMonth.setJewishDate(jumpToDate.getJewishYear(), jumpToDate.getJewishMonth(), 1);
+                    selectedDate.setJewishDate(jumpToDate.getJewishYear(), jumpToDate.getJewishMonth(), 1);
+                    updateCalendar();
+                }
+        ));
         okButton.setOnClickListener(v -> {
             if (listener != null) {
                 String formattedDate = HebrewDateFormatter.format(selectedDate);
@@ -159,7 +166,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         for (int d = 1; d <= displayedMonth.getDaysInJewishMonth(); d++) {
             temp.setJewishDayOfMonth(d);
             boolean isDisabled = false;
-            if (disablePastDates && isBeforeToday(temp)) {
+            if (disablePastDates && HebrewDateUtils.isBeforeToday(temp, today)) {
                 isDisabled = true;
             }
             int yomTovIndex = temp.getYomTovIndex();
@@ -171,7 +178,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
             days.add(new CalendarAdapter.DayData(HebrewDateFormatter.toGematria(d), isDisabled));
         }
         adapter.updateDays(days);
-        if (isSameMonth(displayedMonth, selectedDate)) {
+        if (HebrewDateUtils.isSameMonth(displayedMonth, selectedDate)) {
             int position = selectedDate.getJewishDayOfMonth() + startDayOffset - 1;
             adapter.setSelectedPosition(position);
         } else {
@@ -182,7 +189,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
     private void updateNavigationButtonsVisibility() {
         if (disablePastDates) {
            // בדוק אם החודש המוצג הוא החודש הנוכחי או בעתיד
-            boolean canGoBack = isAfterCurrentMonth(displayedMonth);
+            boolean canGoBack = HebrewDateUtils.isAfterCurrentMonth(displayedMonth, today);
             prevMonthButton.setVisibility(canGoBack ? View.VISIBLE : View.INVISIBLE);
             prevYearButton.setVisibility(canGoBack ? View.VISIBLE : View.INVISIBLE);
         } else {
@@ -220,7 +227,7 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
     private void showMonthSelectionDialog() {
         int currentYear = displayedMonth.getJewishYear();
         // --- שלב 1: הכנת רשימת החודשים לתצוגה ---
-        List<Integer> allMonthsInYear = getMonthListForYear(currentYear);
+        List<Integer> allMonthsInYear = HebrewDateUtils.getMonthListForYear(currentYear);
         ArrayList<String> monthNamesToDisplay = new ArrayList<>();
 
         com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter hdf = new com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter();
@@ -268,304 +275,17 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
      * <p>
      * ההצעות מסוננות כדי להציג רק תאריכים עתידיים אם האפשרות {@code disablePastDates} מופעלת.
      */
-    private void showJumpToDateDialog() {
-        ensureSuggestionsAreReady();
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        LayoutInflater inflater = requireActivity().getLayoutInflater();
-        View dialogView = inflater.inflate(R.layout.dialog_jump_to_date, null);
-        CustomAutoCompleteTextView autoCompleteTextView = dialogView.findViewById(R.id.actv_month_year);
-        TextView tvInstructions = dialogView.findViewById(R.id.tv_instructions);
-        TextView tvError = dialogView.findViewById(R.id.tv_error_message);
-
-        ArrayList<String> displaySuggestions = new ArrayList<>();
-        if (disablePastDates) {
-            for (String suggestion : sAllSuggestions) {
-                JewishCalendar cal = sMonthMap.get(suggestion);
-                if (cal != null && !isBeforeCurrentMonth(cal)) {
-                    displaySuggestions.add(suggestion);
-                }
-            }
-        } else {
-            displaySuggestions.addAll(sAllSuggestions);
-        }
-
-        ArrayAdapter<String> adapter = createSuggestionsAdapter(displaySuggestions);
-        autoCompleteTextView.setAdapter(adapter);
-        autoCompleteTextView.setThreshold(1);
-
-        autoCompleteTextView.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                tvError.setVisibility(View.GONE);
-                tvInstructions.setText("הקלד חודש ושנה (למשל: אלול תשפה)");
-            }
-            @Override public void afterTextChanged(Editable s) {}
-        });
-
-        builder.setView(dialogView)
-                .setTitle("קפיצה לחודש ושנה")
-                .setPositiveButton("אישור", null)
-                .setNegativeButton("ביטול", null);
-
-        AlertDialog dialog = builder.create();
-
-        dialog.setOnShowListener(dialogInterface -> {
-            Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-
-            negativeButton.setOnClickListener(v -> dialog.dismiss());
-
-            positiveButton.setOnClickListener(v -> {
-                String input = autoCompleteTextView.getText().toString().trim();
-                if (input.isEmpty()) {
-                    tvError.setText("השדה לא יכול להיות ריק");
-                    tvError.setVisibility(View.VISIBLE);
-                    tvInstructions.setVisibility(View.GONE);
-                    return;
-                }
-
-                String normalizedInput = normalizeHebrew(input);
-                JewishCalendar jumpToDate = null;
-
-                for (String key : sMonthMap.keySet()) {
-                    if (normalizeHebrew(key).contains(normalizedInput)) {
-                        jumpToDate = sMonthMap.get(key);
-                        break;
-                    }
-                }
-
-                if (jumpToDate != null) {
-                    String[] inputParts = input.trim().split("\\s+");
-                    if (inputParts.length == 1 && sMonthMap.get(input) == null) {
-                        int targetYear = jumpToDate.getJewishYear();
-
-                        List<String> monthsOfYear = new ArrayList<>();
-                        Map<String, JewishCalendar> tempMap = new HashMap<>();
-                        List<Integer> allMonthConstantsInYear = getMonthListForYear(targetYear);
-
-                        for (int monthConst : allMonthConstantsInYear) {
-                            // Apply the same filter here!
-                            if (disablePastDates && targetYear == today.getJewishYear() && monthConst < today.getJewishMonth()) {
-                                continue; // Skip past months
-                            }
-                            // Create the full month name string for this valid month
-                            JewishCalendar tempCal = new JewishCalendar(targetYear, monthConst, 1);
-                            String monthName = HebrewDateFormatter.formatMonth(tempCal);
-                            String yearText = HebrewDateFormatter.toGematria(targetYear % 1000);
-                            String fullKey = monthName + " " + yearText;
-
-                            monthsOfYear.add(fullKey);
-                            tempMap.put(fullKey, tempCal);
-                        }
-
-                        Map<String, Integer> monthOrderMap = new HashMap<>();
-                        monthOrderMap.put("תשרי", 1);
-                        monthOrderMap.put("מר חשוון", 2);
-                        monthOrderMap.put("חשוון", 2);
-                        monthOrderMap.put("כסלו", 3);
-                        monthOrderMap.put("טבת", 4);
-                        monthOrderMap.put("שבט", 5);
-                        monthOrderMap.put("אדר", 6);
-                        monthOrderMap.put("אדר א׳", 6);
-                        monthOrderMap.put("אדר ב׳", 7);
-                        monthOrderMap.put("ניסן", 8);
-                        monthOrderMap.put("אייר", 9);
-                        monthOrderMap.put("סיון", 10);
-                        monthOrderMap.put("תמוז", 11);
-                        monthOrderMap.put("אב", 12);
-                        monthOrderMap.put("אלול", 13);
-
-                        Collections.sort(monthsOfYear, (a, b) -> {
-                            Integer orderA = getMonthOrder(a, monthOrderMap);
-                            Integer orderB = getMonthOrder(b, monthOrderMap);
-                            if (orderA == null || orderB == null) return 0;
-                            return orderA.compareTo(orderB);
-                        });
-
-                        AlertDialog.Builder monthBuilder = new AlertDialog.Builder(requireContext());
-                        monthBuilder.setTitle("בחר חודש לשנה " + input)
-                                .setItems(monthsOfYear.toArray(new String[0]), (dialog1, whichMonth) -> {
-                                    JewishCalendar selectedMonth = tempMap.get(monthsOfYear.get(whichMonth));
-                                    if (selectedMonth != null) {
-                                        displayedMonth.setJewishDate(selectedMonth.getJewishYear(), selectedMonth.getJewishMonth(), 1);
-                                        selectedDate.setJewishDate(selectedMonth.getJewishYear(), selectedMonth.getJewishMonth(), 1);
-                                        updateCalendar();
-                                    }
-                                })
-                                .show();
-                        dialog.dismiss();
-                        return;
-                    }
-
-                    displayedMonth.setJewishDate(jumpToDate.getJewishYear(), jumpToDate.getJewishMonth(), 1);
-                    selectedDate.setJewishDate(jumpToDate.getJewishYear(), jumpToDate.getJewishMonth(), 1);
-                    updateCalendar();
-                    dialog.dismiss();
-                } else {
-                    tvError.setText("אנא הזן תאריך חוקי מהרשימה או שנה בגימטריה");
-                    tvError.setVisibility(View.VISIBLE);
-                    tvInstructions.setText("הקלד את החודש והשנה (למשל: תשרי תשפ''ד). ניתן גם להזין רק את השנה, והמערכת תציע את כל החודשים שלה.");
-                    tvInstructions.setVisibility(View.VISIBLE);
-                }
-            });
-        });
-
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-
-        dialog.show();
-
-        autoCompleteTextView.requestFocus();
-        InputMethodManager imm = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
-        }
-    }
-    /**
-    * פונקציית עוזר כדי לקבל בחוזקה את סדר המיון למחרוזת של חודש.
-     * זה מטפל בשמות חודש רב-מילים כמו "Aber ucouf".
-     * @param monthString מחרוזת החודש המלאה (e.g., "מר חשוון תשפ"ח").
-     * @param orderMap מפת שמות החודש לסדר המיון שלהם.
-     * @return סדר המיון שלם, או null אם לא נמצא.
-     */
-    private Integer getMonthOrder(String monthString, Map<String, Integer> orderMap) {
-        // Iterate through all known month names in the map
-        for (String monthKey : orderMap.keySet()) {
-            // Check if the full string starts with a known month name
-            if (monthString.startsWith(monthKey)) {
-                return orderMap.get(monthKey);
-            }
-        }
-        return null; // Month not found
-    }
-    /**
-     * פונקציה נפרדת לנרמול טקסט עברי להשוואה.
-     */
-    private String normalizeHebrew(CharSequence cs) {
-        if (cs == null) return "";
-        return cs.toString()
-                .replace("״", "")
-                .replace("׳", "")
-                .replace("\"", "")
-                .replace("'", "")
-                .replace("’", "")
-                .replace("`", "")
-                .replaceAll("\\s+", "")
-                .toLowerCase(Locale.ROOT)
-                .trim();
-    }
-    /**
-     * יוצר ושומר במטמון (cache) את רשימת ההצעות אם היא עדיין לא קיימת.
-     * התהליך רץ רק פעם אחת כדי לשפר ביצועים.
-     */
-    private void ensureSuggestionsAreReady() {
-        if (sAllSuggestions != null && sMonthMap != null) return;
-        sAllSuggestions = new ArrayList<>();
-        sMonthMap = new HashMap<>();
-        JewishCalendar cal = new JewishCalendar();
-        cal.setJewishDayOfMonth(1);
-        cal.setJewishYear(cal.getJewishYear() - 25);
-        int monthsToShow = 51 * 13;
-        for (int i = 0; i < monthsToShow; i++) {
-            String yearText = HebrewDateFormatter.toGematria(cal.getJewishYear() % 1000);
-            String suggestionText = HebrewDateFormatter.formatMonth(cal) + " " + yearText;
-            if (!sMonthMap.containsKey(suggestionText)) {
-                sAllSuggestions.add(suggestionText);
-                sMonthMap.put(suggestionText, (JewishCalendar) cal.clone());
-            }
-            int currentYear = cal.getJewishYear();
-            int currentMonth = cal.getJewishMonth();
-            List<Integer> monthList = getMonthListForYear(currentYear);
-            int currentIndex = monthList.indexOf(currentMonth);
-            if (currentIndex == -1) break;
-            int newIndex = currentIndex + 1;
-            int newYear = currentYear;
-            int newMonth;
-            if (newIndex >= monthList.size()) {
-                newYear++;
-                newMonth = JewishCalendar.TISHREI;
-            } else {
-                newMonth = monthList.get(newIndex);
-            }
-            cal.setJewishDate(newYear, newMonth, 1);
-        }
-    }
-    /**
-     * יוצר וקובע את התצורה של ה-ArrayAdapter עם פילטר מותאם אישית להצעות.
-     */
-    private ArrayAdapter<String> createSuggestionsAdapter(List<String> suggestions) {
-        return new ArrayAdapter<String>(requireContext(), android.R.layout.simple_dropdown_item_1line, new ArrayList<>(suggestions)) {
-            private final List<String> allItems = new ArrayList<>(suggestions);
-            @NonNull
-            @Override
-            public Filter getFilter() {
-                return new Filter() {
-                    @Override
-                    protected FilterResults performFiltering(CharSequence constraint) {
-                        FilterResults results = new FilterResults();
-                        List<String> filteredList = new ArrayList<>();
-                        if (constraint == null || constraint.length() == 0) {
-                            filteredList.addAll(allItems);
-                        } else {
-                            String filterPattern = normalizeHebrew(constraint);
-                            for (String item : allItems) {
-                                if (normalizeHebrew(item).contains(filterPattern)) {
-                                    filteredList.add(item);
-                                }
-                            }
-                        }
-                        results.values = filteredList;
-                        results.count = filteredList.size();
-                        return results;
-                    }
-
-                    @Override
-                    protected void publishResults(CharSequence constraint, @NonNull FilterResults results) {
-                        clear();
-                        if (results.values != null) {
-                            //noinspection unchecked
-                            addAll((List<String>) results.values);
-                        }
-                        notifyDataSetChanged();
-                    }
-                };
-            }
-        };
-    }
-    private boolean isBeforeToday(JewishCalendar date) { return date.compareTo(today) < 0; }
-    private boolean isSameMonth(JewishCalendar a, JewishCalendar b) {
-        if (a == null || b == null) return false;
-        return a.getJewishYear() == b.getJewishYear() && a.getJewishMonth() == b.getJewishMonth();
-    }
-    private boolean isAfterCurrentMonth(JewishCalendar date) {
-        JewishCalendar firstDayOfDate = (JewishCalendar) date.clone();
-        firstDayOfDate.setJewishDayOfMonth(1);
-        JewishCalendar firstDayOfToday = (JewishCalendar) today.clone();
-        firstDayOfToday.setJewishDayOfMonth(1);
-        return firstDayOfDate.compareTo(firstDayOfToday) > 0;
-    }
-    private boolean isBeforeCurrentMonth(JewishCalendar date) {
-        JewishCalendar todayInFirstDayOfMonth = (JewishCalendar) today.clone();
-        todayInFirstDayOfMonth.setJewishDayOfMonth(1);
-        JewishCalendar dateInFirstDayOfMonth = (JewishCalendar) date.clone();
-        dateInFirstDayOfMonth.setJewishDayOfMonth(1);
-        return dateInFirstDayOfMonth.compareTo(todayInFirstDayOfMonth) < 0;
-    }
-
     private void changeMonth(int monthDifference) {
         int currentYear = displayedMonth.getJewishYear();
         int currentMonth = displayedMonth.getJewishMonth();
-        List<Integer> monthList = getMonthListForYear(currentYear);
+        List<Integer> monthList = HebrewDateUtils.getMonthListForYear(currentYear);
         int currentIndex = monthList.indexOf(currentMonth);
         int newIndex = currentIndex + monthDifference;
         int newYear = currentYear;
         int newMonth;
         if (newIndex < 0) {
             newYear--;
-            List<Integer> prevYearMonthList = getMonthListForYear(newYear);
+            List<Integer> prevYearMonthList = HebrewDateUtils.getMonthListForYear(newYear);
             newMonth = prevYearMonthList.get(prevYearMonthList.size() - 1);
         } else if (newIndex >= monthList.size()) {
             newYear++;
@@ -586,23 +306,6 @@ public class HebrewDatePickerDialog extends DialogFragment implements CalendarAd
         }
         displayedMonth.setJewishDate(newYear, currentMonth, 1);
         updateCalendar();
-    }
-    private List<Integer> getMonthListForYear(int year) {
-        if (new JewishCalendar(year, 1, 1).isJewishLeapYear()) {
-            return Arrays.asList(
-                    JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
-                    JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
-                    JewishCalendar.ADAR_II, JewishCalendar.NISSAN, JewishCalendar.IYAR,
-                    JewishCalendar.SIVAN, JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
-            );
-        } else {
-            return Arrays.asList(
-                    JewishCalendar.TISHREI, JewishCalendar.CHESHVAN, JewishCalendar.KISLEV,
-                    JewishCalendar.TEVES, JewishCalendar.SHEVAT, JewishCalendar.ADAR,
-                    JewishCalendar.NISSAN, JewishCalendar.IYAR, JewishCalendar.SIVAN,
-                    JewishCalendar.TAMMUZ, JewishCalendar.AV, JewishCalendar.ELUL
-            );
-        }
     }
     @Override
     public void onItemClick(int position) {
