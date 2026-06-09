@@ -56,11 +56,9 @@ public class CalendarAdapter extends RecyclerView.Adapter<CalendarAdapter.Calend
             if (dayData.isDisabled) {
                 holder.itemView.setClickable(false);
                 holder.dayOfMonth.setAlpha(0.4f);
-//                holder.dayOfMonth.setPaintFlags(holder.dayOfMonth.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             } else {
                 holder.itemView.setClickable(true);
                 holder.dayOfMonth.setAlpha(1.0f);
-//                holder.dayOfMonth.setPaintFlags(holder.dayOfMonth.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
             }
         }
         holder.itemView.setSelected(position == selectedPosition);
